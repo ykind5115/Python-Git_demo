@@ -1,64 +1,98 @@
 version: '3.5'
 
-# Windows/x86_64 Version
-# Redis Password set to: 1234
+# ==============================================================================
+# 部署说明：
+# 1. 适用环境：Windows/x86_64 或 Linux
+# 2. 核心组件：Milvus (向量存储) + Redis (缓存) + MySQL (元数据存储)
+# 3. 存储：所有数据均映射到当前目录下的 ./volumes 文件夹中，确保数据持久化
+# ==============================================================================
 
 services:
+  # --- Milvus 组件 1: etcd (元数据管理与服务发现) ---
   etcd:
     container_name: milvus-etcd
     image: quay.io/coreos/etcd:v3.5.5
     environment:
-      - ETCD_AUTO_COMPACTION_MODE=revision
-      - ETCD_AUTO_COMPACTION_RETENTION=1000
-      - ETCD_QUOTA_BACKEND_BYTES=4294967296
-      - ETCD_ENABLE_V2=true
+      - ETCD_AUTO_COMPACTION_MODE=revision    # 自动压缩模式：按版本号压缩
+      - ETCD_AUTO_COMPACTION_RETENTION=1000   # 保留最近的1000个修订版本
+      - ETCD_QUOTA_BACKEND_BYTES=4294967296   # 配额限制：4GB
+      - ETCD_ENABLE_V2=true                   # 开启 v2 API 兼容性
     volumes:
-      - ./volumes/etcd:/etcd/data
+      - ./volumes/etcd:/etcd/data             # 将 etcd 数据持久化到宿主机
     command: etcd -advertise-client-urls=http://127.0.0.1:2379 -listen-client-urls http://0.0.0.0:2379 --data-dir /etcd/data
 
+  # --- Milvus 组件 2: MinIO (对象存储，用于存储向量索引和原始文件) ---
   minio:
     container_name: milvus-minio
     image: minio/minio:RELEASE.2023-03-20T20-16-18Z
     environment:
-      MINIO_ACCESS_KEY: minioadmin
-      MINIO_SECRET_KEY: minioadmin
+      MINIO_ACCESS_KEY: minioadmin            # MinIO 登录账号
+      MINIO_SECRET_KEY: minioadmin            # MinIO 登录密码
     volumes:
-      - ./volumes/minio:/minio/data
-    command: minio server /minio/data
-    healthcheck:
+      - ./volumes/minio:/minio/data           # 将 MinIO 数据持久化到宿主机
+    command: minio server /minio/data         # 启动服务并指定数据目录
+    healthcheck:                              # 健康检查：确保 MinIO 服务可用
       test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
       interval: 30s
       timeout: 20s
       retries: 3
 
+  # --- Milvus 组件 3: Milvus Standalone (向量数据库引擎) ---
   standalone:
     container_name: milvus-standalone
-    # 使用多架构镜像，Docker on Windows 会自动拉取 x86_64 版本
     image: milvusdb/milvus:v2.4.4
-    command: ["milvus", "run", "standalone"]
+    command: ["milvus", "run", "standalone"]  # 以单机模式运行 Milvus
     environment:
-      - ETCD_ENDPOINTS=etcd:2379
-      - MINIO_ADDRESS=minio:9000
+      - ETCD_ENDPOINTS=etcd:2379              # 连接到上面定义的 etcd
+      - MINIO_ADDRESS=minio:9000              # 连接到上面定义的 MinIO
     volumes:
-      - ./volumes/milvus:/var/lib/milvus
+      - ./volumes/milvus:/var/lib/milvus      # Milvus 内部日志及配置持久化
     ports:
-      - "19530:19530"
-      - "9091:9091"
+      - "19530:19530"                         # gRPC 端口（代码调用接口）
+      - "9091:9091"                           # HTTP 管理接口端口
     depends_on:
-      - "etcd"
-      - "minio"
+      - "etcd"                                # 确保 etcd 先启动
+      - "minio"                               # 确保 minio 先启动
 
+  # --- 扩展组件 4: Redis (用于会话管理、数据缓存或消息队列) ---
   redis:
     container_name: milvus-redis
     image: redis:latest
+    restart: always                           # 策略：容器退出时总是重启
+    ports:
+      - "6379:6379"                           # 映射 Redis 标准端口
+    volumes:
+      - ./volumes/redis:/data                 # 缓存数据持久化
+    command: redis-server --requirepass 1234  # 启动并设置访问密码为 1234
+
+  # --- 扩展组件 5: MySQL (用于存储 RAG 系统中的用户信息、文档元数据等) ---
+  mysql:
+    container_name: milvus-mysql
+    image: mysql:8.0                          # 使用 8.0 稳定版
     restart: always
     ports:
-      - "6379:6379"
+      - "3306:3306"
     volumes:
-      - ./volumes/redis:/data
-    # 设置 Redis 密码为 1234
-    command: redis-server --requirepass 1234
-
+      # 将数据和初始化脚本分开，放在不同的宿主机文件夹下
+      - ./volumes/mysql_data:/var/lib/mysql
+      - ./volumes/mysql_init:/docker-entrypoint-initdb.d
+    environment:
+      MYSQL_ROOT_PASSWORD: 123456             # Root 初始密码
+      MYSQL_DATABASE: rag_db                  # 容器启动后自动创建的数据库名
+      MYSQL_CHARACTER_SET_SERVER: utf8mb4     # 支持中文及特殊表情符号
+      MYSQL_COLLATION_SERVER: utf8mb4_unicode_ci
+      TZ: Asia/Shanghai                       # 设置容器时区为东八区
+      MYSQL_DEFAULT_AUTH: mysql_native_password # 确保旧版客户端/驱动能正常连接
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p123456"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    command:
+      - --default-authentication-plugin=mysql_native_password
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+# 定义网络：所有容器都在同一个网络下，可以通过服务名（如 etcd, minio）直接互相访问
 networks:
   default:
     name: milvus-network

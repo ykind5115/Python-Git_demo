@@ -18,3 +18,8 @@ env/
 # 敏感配置（若config.py/config.ini包含密码等信息，可单独忽略；若为示例配置则保留）
 # （可选）config.py
 # （可选）config.ini
+
+# 模型文件（大型文件，不应提交到Git）
+rag_qa/models/
+rag_qa/core/bert_results/
+rag_qa/core/bert_query_classifier/

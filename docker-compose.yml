@@ -1,0 +1,41 @@
+version: '3.8'
+
+services:
+  # API服务
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - LLM_MODEL=${LLM_MODEL}
+      - DASHSCOPE_API_KEY=${DASHSCOPE_API_KEY}
+      - DASHSCOPE_BASE_URL=${DASHSCOPE_BASE_URL}
+      # 数据库连接配置（容器内使用容器名）
+      - MYSQL_HOST=${MYSQL_HOST:-milvus-mysql}
+      - REDIS_HOST=${REDIS_HOST:-milvus-redis}
+      - MILVUS_HOST=${MILVUS_HOST:-milvus-standalone}
+    volumes:
+      - .:/app
+      - ./logs:/app/logs
+    networks:
+      - milvus-network
+    command: python -m api.main
+
+  # Web界面
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    ports:
+      - "8501:8501"
+    environment:
+      - API_BASE_URL=http://api:8000
+    networks:
+      - milvus-network
+    depends_on:
+      - api
+
+networks:
+  milvus-network:
+    external: true  # 使用已存在的 milvus-network 网络
+
