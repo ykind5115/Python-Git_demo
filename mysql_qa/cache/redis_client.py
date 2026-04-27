@@ -52,21 +52,17 @@ class RedisClient:
             return None
 
     def get_answer(self, query):
-        # 获取查询的缓存答案
         try:
-            # 从 Redis 获取答案
-            answer = self.client.get(f"answer:{query}")
-            if answer:
-                # 记录获取成功
+            data = self.client.get(f"answer:{query}")
+            if data:
                 self.logger.info(f"从 Redis 获取答案: {query}")
-                # 返回答案
-                return answer
-            # 返回 None
+                try:
+                    return json.loads(data)
+                except (json.JSONDecodeError, TypeError):
+                    return data
             return None
         except redis.RedisError as e:
-            # 记录查询失败
             self.logger.error(f"Redis 查询失败: {e}")
-            # 返回 None
             return None
 if __name__ == '__main__':
     redcli = RedisClient()

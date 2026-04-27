@@ -4,7 +4,7 @@ FastAPI主应用
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from api.routers import query, health
+from api.routers import query, health, auth, conversations
 from api.middleware import logging_middleware, exception_handler
 from base import logger, Config
 import sys
@@ -41,6 +41,8 @@ app.add_exception_handler(Exception, exception_handler)
 # 注册路由
 app.include_router(query.router)
 app.include_router(health.router)
+app.include_router(auth.router)
+app.include_router(conversations.router)
 
 
 @app.get("/", summary="根路径")

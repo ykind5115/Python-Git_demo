@@ -63,6 +63,9 @@ def extract_chunk_metadata(chunk, file_path, chunk_id):
     return metadata
 
 if __name__ == "__main__":
+    import sys
+    import os
+
     print("=== 运行环境检查 ===")
     print(f"PyTorch版本: {torch.__version__}")
     print(f"CUDA可用: {torch.cuda.is_available()}")
@@ -71,7 +74,10 @@ if __name__ == "__main__":
     except Exception:
         print("docling版本: 未知")
 
-    pdf_path = "../../data/LLM基础知识.pdf"
+    if len(sys.argv) > 1:
+        pdf_path = sys.argv[1]
+    else:
+        pdf_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'data', 'LLM基础知识.pdf')
     print(f"\nPDF路径: {pdf_path}")
 
     chunks = process_multimodal_pdf(pdf_path)

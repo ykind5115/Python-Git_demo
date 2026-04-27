@@ -1,0 +1,162 @@
+[
+  {
+    "id": 1,
+    "query": "AI学科的学费是多少？",
+    "expected_answer": "AI学科",
+    "expected_source": "ai",
+    "query_type": "mysql",
+    "category": "事实查询"
+  },
+  {
+    "id": 2,
+    "query": "Java课程的大纲是什么？",
+    "expected_answer": "Java",
+    "expected_source": "java",
+    "query_type": "mysql",
+    "category": "事实查询"
+  },
+  {
+    "id": 3,
+    "query": "大数据专业的就业方向有哪些？",
+    "expected_answer": "大数据",
+    "expected_source": "bigdata",
+    "query_type": "mysql",
+    "category": "事实查询"
+  },
+  {
+    "id": 4,
+    "query": "LangChain是什么？",
+    "expected_answer": "LangChain是一个用于开发由语言模型驱动的应用程序的框架",
+    "expected_source": "langchain",
+    "query_type": "rag",
+    "category": "概念解释"
+  },
+  {
+    "id": 5,
+    "query": "LangChain有哪些核心组件？",
+    "expected_answer": "LangChain的核心组件包括Model I/O、Retrieval、Chains、Agents、Memory等",
+    "expected_source": "langchain",
+    "query_type": "rag",
+    "category": "概念解释"
+  },
+  {
+    "id": 6,
+    "query": "如何使用LangChain创建一个简单的链？",
+    "expected_answer": "可以使用LLMChain或SequentialChain来创建链",
+    "expected_source": "langchain",
+    "query_type": "rag",
+    "category": "操作指导"
+  },
+  {
+    "id": 7,
+    "query": "LangChain中的Agent是什么？",
+    "expected_answer": "Agent是能够根据用户输入自主决定调用哪些工具的组件",
+    "expected_source": "langchain",
+    "query_type": "rag",
+    "category": "概念解释"
+  },
+  {
+    "id": 8,
+    "query": "LangChain支持哪些类型的Memory？",
+    "expected_answer": "LangChain支持ConversationBufferMemory、ConversationBufferWindowMemory、ConversationSummaryMemory等",
+    "expected_source": "langchain",
+    "query_type": "rag",
+    "category": "概念解释"
+  },
+  {
+    "id": 9,
+    "query": "什么是向量数据库？",
+    "expected_answer": "向量数据库是专门用于存储和检索高维向量数据的数据库",
+    "expected_source": "langchain",
+    "query_type": "rag",
+    "category": "概念解释"
+  },
+  {
+    "id": 10,
+    "query": "LangChain如何实现文档加载？",
+    "expected_answer": "LangChain提供了多种Document Loader用于加载不同格式的文档",
+    "expected_source": "langchain",
+    "query_type": "rag",
+    "category": "操作指导"
+  },
+  {
+    "id": 11,
+    "query": "你好，请介绍一下你自己",
+    "expected_answer": "",
+    "expected_source": null,
+    "query_type": "general",
+    "category": "通用知识"
+  },
+  {
+    "id": 12,
+    "query": "Python和Java有什么区别？",
+    "expected_answer": "",
+    "expected_source": null,
+    "query_type": "general",
+    "category": "通用知识"
+  },
+  {
+    "id": 13,
+    "query": "Ops运维课程学什么？",
+    "expected_answer": "运维",
+    "expected_source": "ops",
+    "query_type": "mysql",
+    "category": "事实查询"
+  },
+  {
+    "id": 14,
+    "query": "LangChain的PromptTemplate怎么用？",
+    "expected_answer": "PromptTemplate用于创建可参数化的提示模板",
+    "expected_source": "langchain",
+    "query_type": "rag",
+    "category": "操作指导"
+  },
+  {
+    "id": 15,
+    "query": "LangChain中如何实现RAG？",
+    "expected_answer": "通过RetrievalQA或ConversationalRetrievalChain结合向量存储实现RAG",
+    "expected_source": "langchain",
+    "query_type": "rag",
+    "category": "操作指导"
+  },
+  {
+    "id": 16,
+    "query": "测试学科的课程内容是什么？",
+    "expected_answer": "测试",
+    "expected_source": "test",
+    "query_type": "mysql",
+    "category": "事实查询"
+  },
+  {
+    "id": 17,
+    "query": "LangChain的Output Parser有什么作用？",
+    "expected_answer": "Output Parser用于解析和结构化LLM的输出",
+    "expected_source": "langchain",
+    "query_type": "rag",
+    "category": "概念解释"
+  },
+  {
+    "id": 18,
+    "query": "比较LangChain的Chain和Agent的区别",
+    "expected_answer": "Chain是预定义的执行流程，Agent可以动态决定执行路径",
+    "expected_source": "langchain",
+    "query_type": "rag",
+    "category": "对比分析"
+  },
+  {
+    "id": 19,
+    "query": "什么是大语言模型？",
+    "expected_answer": "",
+    "expected_source": null,
+    "query_type": "general",
+    "category": "通用知识"
+  },
+  {
+    "id": 20,
+    "query": "AI人工智能培训多少钱？",
+    "expected_answer": "AI",
+    "expected_source": "ai",
+    "query_type": "mysql",
+    "category": "事实查询"
+  }
+]

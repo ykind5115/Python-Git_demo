@@ -1,25 +1,86 @@
-# PyCharm IDE配置文件
-.idea/
-
-# 日志文件（本地运行产生的日志，无需提交）
-logs/
-
-# Docker卷数据（milvus_redis/volumes是本地存储数据，无需提交）
-milvus_redis/volumes/
+# 环境变量文件（包含API密钥等敏感信息）
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env.example
 
 # Python编译文件
 __pycache__/
 *.py[cod]
+*$py.class
+*.so
 
-# 虚拟环境（若项目用了venv/env，需添加）
+# 虚拟环境
 venv/
 env/
+.venv/
+ENV/
 
-# 敏感配置（若config.py/config.ini包含密码等信息，可单独忽略；若为示例配置则保留）
-# （可选）config.py
-# （可选）config.ini
+# IDE配置文件
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# 日志文件
+logs/
+*.log
+
+# 数据目录（包含知识库数据、CSV等）
+data/
 
 # 模型文件（大型文件，不应提交到Git）
+models/
 rag_qa/models/
 rag_qa/core/bert_results/
 rag_qa/core/bert_query_classifier/
+
+# 测试临时文件和调试脚本
+test/
+test_data/
+tmp/
+temp/
+*.tmp
+*.temp
+
+# 评估报告（本地生成）
+evaluation/reports/
+
+# Docker卷数据
+milvus_redis/volumes/
+
+# 操作系统相关文件
+Thumbs.db
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Desktop.ini
+
+# 备份文件
+*.bak
+*.backup
+
+# 构建产物
+build/
+dist/
+*.egg-info/
+*.egg
+
+# Jupyter notebooks
+.ipynb_checkpoints/
+
+# 简历文件（个人隐私）
+*.docx
+
+# 无关临时脚本
+add++.py
+
+# 中文杂项文件
+mysql_qa/优化.md
+rag_qa/classify_data/提示词模块.txt

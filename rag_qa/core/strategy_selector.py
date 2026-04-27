@@ -1,40 +1,19 @@
-# core/strategy_selector.py 源码
-# 导入 LangChain 提示模板
 from langchain_classic.prompts import PromptTemplate
-# 导入日志和配置
 from base import logger, Config
-# 导入 OpenAI
-from openai import OpenAI
+from services.llm_service import LLMService
 
 
 class StrategySelector:
     def __init__(self):
-        # 获取配置实例
         self.config = Config()
-        # 初始化 OpenAI 客户端
-        self.client = OpenAI(api_key=self.config.DASHSCOPE_API_KEY,
-                             base_url=self.config.DASHSCOPE_BASE_URL)
-        # 获取策略选择提示模板
+        self.llm_service = LLMService()
         self.strategy_prompt_template = self._get_strategy_prompt()
 
-    def call_dashscope(self, prompt):
-        # 调用 DashScope API
+    def _call_llm(self, prompt):
         try:
-            # 创建聊天完成请求
-            completion = self.client.chat.completions.create(
-                model=self.config.LLM_MODEL,
-                messages=[
-                    {"role": "system", "content": "你是一个有用的助手。"},
-                    {"role": "user", "content": prompt},
-                ],
-                temperature=0.1
-            )
-            # 返回完成结果
-            return completion.choices[0].message.content if completion.choices else "直接检索"
+            return self.llm_service(prompt, temperature=0.1)
         except Exception as e:
-            # 记录 API 调用失败
-            logger.error(f"DashScope API 调用失败: {e}")
-            # 默认返回直接检索
+            logger.error(f"策略选择 LLM 调用失败: {e}")
             return "直接检索"
 
 
@@ -79,10 +58,8 @@ class StrategySelector:
             input_variables=["query"],
         )
 
-    #   定义方法，选择检索策略
     def select_strategy(self, query):
-        #   调用 LLM 获取检索策略
-        strategy = self.call_dashscope(self.strategy_prompt_template.format(query=query)).strip()
+        strategy = self._call_llm(self.strategy_prompt_template.format(query=query)).strip()
         logger.info(f"为查询 '{query}' 选择的检索策略：{strategy}")
         return strategy
 

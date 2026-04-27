@@ -1,11 +1,5 @@
 # core/rag_system.py 源码
 import time
-import os
-import sys
-
-# 添加当前目录到路径，以便导入同目录下的模块
-current_dir = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, current_dir)
 
 from .prompts import RAGPrompts
 from base import logger, Config
@@ -30,18 +24,14 @@ class RAGSystem:
         self.strategy_selector = StrategySelector()
 
     #   定义私有方法，使用假设文档进行检索（HyDE）
-    def _retrieve_with_hyde(self, query):
+    def _retrieve_with_hyde(self, query, source_filter=None):
         logger.info(f"使用 HyDE 策略进行检索 (查询: '{query}')")
-        #   获取假设问题生成的 Prompt 模板
-        hyde_prompt_template = RAGPrompts.hyde_prompt() # 使用 template 后缀区分
-        #   调用大语言模型生成假设答案
+        hyde_prompt_template = RAGPrompts.hyde_prompt()
         try:
             hypo_answer = self.llm(hyde_prompt_template.format(query=query)).strip()
             logger.info(f"HyDE 生成的假设答案: '{hypo_answer}'")
-            #   使用假设答案进行检索，并返回检索结果
-            #   注意：HyDE 通常只用于生成检索向量，不一定需要 rerank 这一步，但这里复用了
             return self.vector_store.hybrid_search_with_rerank(
-                hypo_answer, k=conf.RETRIEVAL_K # 使用 K 而非 M
+                hypo_answer, k=conf.RETRIEVAL_K, source_filter=source_filter
             )
         except Exception as e:
             logger.error(f"HyDE 策略执行失败: {e}")
@@ -49,12 +39,10 @@ class RAGSystem:
 
 
     #   定义私有方法，使用子查询进行检索
-    def _retrieve_with_subqueries(self, query):
+    def _retrieve_with_subqueries(self, query, source_filter=None):
         logger.info(f"使用子查询策略进行检索 (查询: '{query}')")
-        #   获取子查询生成的 Prompt 模板
-        subquery_prompt_template = RAGPrompts.subquery_prompt() # 使用 template 后缀区分
+        subquery_prompt_template = RAGPrompts.subquery_prompt()
         try:
-            #   调用大语言模型生成子查询列表
             subqueries_text = self.llm(subquery_prompt_template.format(query=query)).strip()
             subqueries = [q.strip() for q in subqueries_text.split("\n") if q.strip()]
             logger.info(f"生成的子查询: {subqueries}")
@@ -62,14 +50,10 @@ class RAGSystem:
                  logger.warning("未能生成有效的子查询")
                  return []
 
-            #   初始化空列表，用于存储所有子查询的检索结果
             all_docs = []
-            #   遍历每个子查询
             for sub_q in subqueries:
-                #   使用子查询进行检索，并将结果添加到列表中
-                #   这里对每个子查询都执行了 hybrid search + rerank，开销可能较大
                 docs = self.vector_store.hybrid_search_with_rerank(
-                    sub_q, k=conf.RETRIEVAL_K # 使用 K
+                    sub_q, k=conf.RETRIEVAL_K, source_filter=source_filter
                 )
                 all_docs.extend(docs)
                 logger.info(f"子查询 '{sub_q}' 检索到 {len(docs)} 个文档")
@@ -89,17 +73,14 @@ class RAGSystem:
             return []
 
     #   定义私有方法，使用回溯问题进行检索
-    def _retrieve_with_backtracking(self, query):
+    def _retrieve_with_backtracking(self, query, source_filter=None):
         logger.info(f"使用回溯问题策略进行检索 (查询: '{query}')")
-        #   获取回溯问题生成的 Prompt 模板
-        backtrack_prompt_template = RAGPrompts.backtracking_prompt() # 使用 template 后缀区分
+        backtrack_prompt_template = RAGPrompts.backtracking_prompt()
         try:
-            #   调用大语言模型生成回溯问题
             simplified_query = self.llm(backtrack_prompt_template.format(query=query)).strip()
             logger.info(f"生成的回溯问题: '{simplified_query}'")
-            #   使用回溯问题进行检索，并返回检索结果
             return self.vector_store.hybrid_search_with_rerank(
-                simplified_query, k=conf.RETRIEVAL_K # 使用 K
+                simplified_query, k=conf.RETRIEVAL_K, source_filter=source_filter
             )
         except Exception as e:
             logger.error(f"回溯问题策略执行失败: {e}")
@@ -112,15 +93,13 @@ class RAGSystem:
             strategy = self.strategy_selector.select_strategy(query)
 
         #   根据检索策略选择不同的检索方式
-        ranked_sub_chunks = [] # 初始化
+        ranked_sub_chunks = []
         if strategy == "回溯问题检索":
-            ranked_sub_chunks = self._retrieve_with_backtracking(query)
+            ranked_sub_chunks = self._retrieve_with_backtracking(query, source_filter=source_filter)
         elif strategy == "子查询检索":
-            ranked_sub_chunks = self._retrieve_with_subqueries(query) # 返回的是唯一文档列表
-             # 注意：子查询返回的是已 rerank 过的父文档或子块列表，后续合并逻辑可能需要调整
-             # 当前实现中，子查询返回的是初步检索（可能已rerank）的块，再进行合并
+            ranked_sub_chunks = self._retrieve_with_subqueries(query, source_filter=source_filter)
         elif strategy == "假设问题检索":
-            ranked_sub_chunks = self._retrieve_with_hyde(query)
+            ranked_sub_chunks = self._retrieve_with_hyde(query, source_filter=source_filter)
         else:  #   默认或“直接检索”
             logger.info(f"使用直接检索策略 (查询: '{query}')")
             ranked_sub_chunks = self.vector_store.hybrid_search_with_rerank(
@@ -195,3 +174,58 @@ class RAGSystem:
         processing_time = time.time() - start_time
         logger.info(f"查询处理完成 (耗时: {processing_time:.2f}s, 查询: '{query}')")
         return answer
+
+    def _iter_llm_stream(self, prompt_input: str):
+        stream_fn = getattr(self.llm, "stream_tokens", None)
+        if callable(stream_fn):
+            yield from stream_fn(prompt_input)
+        else:
+            yield self.llm(prompt_input)
+
+    def generate_answer_stream(self, query, source_filter=None):
+        """与 generate_answer 相同流程，最终以流式方式输出 LLM 文本。"""
+        start_time = time.time()
+        logger.info(f"[流式] 开始处理查询: '{query}', 学科过滤: {source_filter}")
+
+        query_category = self.query_classifier.predict_category(query)
+        logger.info(f"[流式] 查询分类结果：{query_category} (查询: '{query}')")
+
+        if query_category == "通用知识":
+            logger.info("[流式] 查询为通用知识，直接流式调用 LLM")
+            prompt_input = self.rag_prompt.format(
+                context="", question=query, phone=conf.CUSTOMER_SERVICE_PHONE
+            )
+            try:
+                yield from self._iter_llm_stream(prompt_input)
+            except Exception as e:
+                logger.error(f"[流式] 直接调用 LLM 失败: {e}")
+                yield f"抱歉，处理您的通用知识问题时出错。请联系人工客服：{conf.CUSTOMER_SERVICE_PHONE}"
+            logger.info(
+                f"[流式] 通用知识查询完成 (耗时: {time.time() - start_time:.2f}s)"
+            )
+            return
+
+        logger.info("[流式] 查询为专业咨询，执行 RAG 流程")
+        strategy = self.strategy_selector.select_strategy(query)
+        context_docs = self.retrieve_and_merge(
+            query, source_filter=source_filter, strategy=strategy
+        )
+        if context_docs:
+            context = "\n\n".join([doc.page_content for doc in context_docs])
+            logger.info(f"[流式] 构建上下文完成，包含 {len(context_docs)} 个文档块")
+        else:
+            context = ""
+            logger.info("[流式] 未检索到相关文档，上下文为空")
+
+        prompt_input = self.rag_prompt.format(
+            context=context, question=query, phone=conf.CUSTOMER_SERVICE_PHONE
+        )
+        try:
+            yield from self._iter_llm_stream(prompt_input)
+        except Exception as e:
+            logger.error(f"[流式] 调用 LLM 生成答案失败: {e}")
+            yield f"抱歉，处理您的专业咨询问题时出错。请联系人工客服：{conf.CUSTOMER_SERVICE_PHONE}"
+
+        logger.info(
+            f"[流式] 查询处理完成 (耗时: {time.time() - start_time:.2f}s, 查询: '{query}')"
+        )

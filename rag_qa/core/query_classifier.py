@@ -1,29 +1,14 @@
-# 导入标准库
 import json
 import os
-# 导入 PyTorch
-import torch
 
-# 导入numpy
+import torch
 import numpy as np
-# 导入 Transformers 库
-from transformers import BertTokenizer, BertForSequenceClassification
+from transformers import AutoTokenizer, AutoModelForSequenceClassification
 from transformers import Trainer, TrainingArguments
-# 导入train_test_split
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import classification_report, confusion_matrix
-# 第一步：把项目根目录加入Python的搜索路径
-import sys
-import os
-# 获取当前脚本（query_classifier.py）的路径 → 往上跳3级到RAG_system根目录
-root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../.."))
-# 把根目录加入sys.path，让Python能找到base包
-sys.path.append(root_dir)
 
-# 第二步：现在可以正常导入base下的logger了
-# 导入日志和配置
-from base.logger import logger
-from base.config import Config
+from base import logger, Config
 
 class QueryClassifier:
     def __init__(self, model_path=None):
@@ -33,8 +18,19 @@ class QueryClassifier:
         if model_path is None:
             model_path = self.config.QUERY_CLASSIFIER_PATH
         self.model_path = model_path
+        bert_path = getattr(self.config, "BERT_MODEL_PATH", None)
+        if not bert_path:
+            raise RuntimeError(
+                "BERT_MODEL_PATH 为空：请检查 config.ini 中 [models] 段 bert_model_path 是否配置正确。"
+            )
+        if self.model_path is None or (
+            isinstance(self.model_path, str) and not self.model_path.strip()
+        ):
+            raise RuntimeError(
+                "QUERY_CLASSIFIER_PATH 为空：请检查 config.ini 中 [models] query_classifier_path。"
+            )
         # 加载 BERT 分词器，使用配置中的BERT模型路径
-        self.tokenizer = BertTokenizer.from_pretrained(self.config.BERT_MODEL_PATH)
+        self.tokenizer = AutoTokenizer.from_pretrained(bert_path)
         # 初始化模型
         self.model = None
         # 确定设备（GPU 或 CPU），优先使用配置中的设备
@@ -51,22 +47,15 @@ class QueryClassifier:
         self.load_model()
 
     def load_model(self):
-        # 检查模型路径是否存在
         if os.path.exists(self.model_path):
-            # 加载预训练模型
-            self.model = BertForSequenceClassification.from_pretrained(self.model_path)
-            # 将模型移到指定设备
+            self.model = AutoModelForSequenceClassification.from_pretrained(self.model_path)
             self.model.to(self.device)
-            # 记录加载成功的日志
             logger.info(f"加载模型: {self.model_path}")
         else:
-            # 初始化新模型，使用配置中的BERT模型路径
-            self.model = BertForSequenceClassification.from_pretrained(
+            self.model = AutoModelForSequenceClassification.from_pretrained(
                 self.config.BERT_MODEL_PATH, num_labels=2
             )
-            # 将模型移到指定设备
             self.model.to(self.device)
-            # 记录初始化模型的日志
             logger.info("初始化新 BERT 模型")
 
     def save_model(self):

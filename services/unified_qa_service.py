@@ -2,7 +2,7 @@
 统一问答服务，整合MySQL和RAG两个系统
 """
 import time
-from typing import Optional, List, Literal
+from typing import Optional, List, Literal, Iterator, Dict, Any
 from base import logger
 from exceptions import MySQLQAError, RAGSystemError
 from services.llm_service import LLMService
@@ -66,7 +66,126 @@ class UnifiedQAService:
                 logger.error(f"RAG系统初始化失败: {str(e)}")
                 raise RAGSystemError(f"RAG系统初始化失败: {str(e)}")
         return self.rag_system
-    
+
+    def mysql(self):
+        """对外暴露 MySQL QA，供 API 层依赖注入。"""
+        return self._get_mysql_system()
+
+    def rag(self):
+        """对外暴露 RAG 系统。"""
+        return self._get_rag_system()
+
+    @staticmethod
+    def _chunk_text_for_stream(text: str, chunk_size: int = 12) -> Iterator[str]:
+        """非 LLM 流式路径（如 MySQL 命中）按块输出，便于前端打字机效果。"""
+        if not text:
+            return
+        for i in range(0, len(text), chunk_size):
+            yield text[i : i + chunk_size]
+
+    def query_stream(
+        self,
+        query: str,
+        source_filter: Optional[List[str]] = None,
+        system: Literal["auto", "mysql", "rag"] = "auto",
+    ) -> Iterator[Dict[str, Any]]:
+        """
+        流式查询：产出 SSE 友好的事件字典。
+        事件类型: meta | token | done | error
+        流式接口不走 Redis 结果缓存。
+        """
+        start_time = time.time()
+        sources = source_filter
+
+        try:
+            if system == "mysql":
+                mysql_sys = self._get_mysql_system()
+                answer = mysql_sys.query(query)
+                yield {
+                    "type": "meta",
+                    "system_used": "mysql",
+                    "sources": sources,
+                }
+                if answer:
+                    for piece in self._chunk_text_for_stream(answer):
+                        yield {"type": "token", "text": piece}
+                yield {
+                    "type": "done",
+                    "processing_time": time.time() - start_time,
+                    "system_used": "mysql",
+                    "full_answer": answer or "",
+                }
+                return
+
+            if system == "rag":
+                rag_sys = self._get_rag_system()
+                yield {
+                    "type": "meta",
+                    "system_used": "rag",
+                    "sources": sources,
+                }
+                parts: List[str] = []
+                for piece in rag_sys.generate_answer_stream(
+                    query, source_filter=source_filter
+                ):
+                    parts.append(piece)
+                    yield {"type": "token", "text": piece}
+                yield {
+                    "type": "done",
+                    "processing_time": time.time() - start_time,
+                    "system_used": "rag",
+                    "full_answer": "".join(parts),
+                }
+                return
+
+            # auto
+            try:
+                mysql_sys = self._get_mysql_system()
+                answer = mysql_sys.query(query)
+                if answer and answer != "SQL未找到答案":
+                    yield {
+                        "type": "meta",
+                        "system_used": "mysql",
+                        "sources": sources,
+                    }
+                    for piece in self._chunk_text_for_stream(answer):
+                        yield {"type": "token", "text": piece}
+                    yield {
+                        "type": "done",
+                        "processing_time": time.time() - start_time,
+                        "system_used": "mysql",
+                        "full_answer": answer,
+                    }
+                    return
+            except Exception as e:
+                logger.warning(f"MySQL查询失败，切换到RAG流式: {str(e)}")
+
+            rag_sys = self._get_rag_system()
+            yield {
+                "type": "meta",
+                "system_used": "rag",
+                "sources": sources,
+            }
+            parts = []
+            for piece in rag_sys.generate_answer_stream(
+                query, source_filter=source_filter
+            ):
+                parts.append(piece)
+                yield {"type": "token", "text": piece}
+            yield {
+                "type": "done",
+                "processing_time": time.time() - start_time,
+                "system_used": "rag",
+                "full_answer": "".join(parts),
+            }
+        except Exception as e:
+            logger.error(f"流式查询失败: {str(e)}")
+            yield {
+                "type": "error",
+                "message": str(e),
+                "processing_time": time.time() - start_time,
+            }
+
     async def query(
         self,
         query: str,

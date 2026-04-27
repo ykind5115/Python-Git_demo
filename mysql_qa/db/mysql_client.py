@@ -1,15 +1,10 @@
 import os
-# 添加系统路径
 import re
-import pandas as pd
-import pymysql
 from typing import Optional
 
-# 导入 MySQL 连接库
 import pymysql
-# 导入pandas
 import pandas as pd
-# 导入配置和日志
+
 from base.config import Config
 from base.logger import logger
 
@@ -22,11 +17,13 @@ class MySQLClient():
         self.logger = logger
         # 连接数据库
         try:
+            _cfg = Config()
             self.connection = pymysql.connect(
-                host=Config().MYSQL_HOST,
-                user=Config().MYSQL_USER,
-                password=Config().MYSQL_PASSWORD,
-                database=Config().MYSQL_DATABASE,
+                host=_cfg.MYSQL_HOST,
+                port=_cfg.MYSQL_PORT,
+                user=_cfg.MYSQL_USER,
+                password=_cfg.MYSQL_PASSWORD,
+                database=_cfg.MYSQL_DATABASE,
                 autocommit=False  # 设置自动提交，方便增删改操作(手动提交更放心)
             )
             # 创建游标
@@ -147,7 +144,7 @@ class MySQLClient():
             self.logger.error(f"获取问题时发生未知错误: {e}")
             return []
 
-    def fetch_answer(self, question: str, table_name: str = "rag_table") -> str | None:
+    def fetch_answer(self, question: str, table_name: str = "rag_table") -> Optional[str]:
         """
         根据问题查询对应的答案（优化匹配灵活性，增加参数校验）
         :param question: 用户输入的查询问题
@@ -219,7 +216,7 @@ class MySQLClient():
                 ALTER TABLE `{table_name}` 
                 ADD COLUMN `freq` INT NOT NULL DEFAULT 0 
                 COMMENT '问答对命中次数，每次命中累加1' 
-                AFTER `answer`;  # 放在answer字段后面，位置可选
+                AFTER `answer`
             """
             self.cursor.execute(alter_sql)
             self.connection.commit()  # 手动提交（因autocommit=False）
@@ -283,7 +280,7 @@ class MySQLClient():
             sql = f"""
                 SELECT `id`, `category`, `question`, `answer`, `freq` 
                 FROM `{table_name}` 
-                ORDER BY `freq` DESC, `id` ASC  # freq相同按id排序，避免随机
+                ORDER BY `freq` DESC, `id` ASC
                 LIMIT {limit}
             """
             self.cursor.execute(sql)

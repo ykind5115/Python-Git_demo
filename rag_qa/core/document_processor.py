@@ -79,8 +79,13 @@ class DoclingProcessor:
 
 
 if __name__ == '__main__':
+    import sys
     processor = DoclingProcessor()
-    chunks = processor.load_and_process('/Users/ligang/PycharmProjects/LLM/ITCAST_EduRAG/data/ai_data')
+    if len(sys.argv) > 1:
+        data_dir = sys.argv[1]
+    else:
+        data_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'data', 'ai_data')
+    chunks = processor.load_and_process(data_dir)
     print(f"总计切分块数: {len(chunks)}")
     if chunks:
         print(f"首块示例内容:\n{chunks[0].page_content}")
